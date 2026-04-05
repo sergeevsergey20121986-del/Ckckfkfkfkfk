@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Haven Cases</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 70px;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 20% 30%, #0f0f1a, #050507);
+            color: white;
+            min-height: 100vh;
+        }
+        .card {
+            background: rgba(30,30,30,0.95);
+            border-radius: 28px;
+            padding: 24px;
+            text-align: center;
+            border: 1px solid rgba(255,170,68,0.3);
+            margin-bottom: 20px;
+        }
+        .case-image {
+            width: 140px;
+            height: 140px;
+            margin: 0 auto 15px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: rgba(44,44,44,0.5);
+        }
+        .case-image img { width: 100%; height: 100%; object-fit: cover; }
+        .cases-count { font-size: 24px; margin: 15px 0; color: #ffaa44; }
+        button {
+            background: #ffaa44;
+            color: #1e1e1e;
+            border: none;
+            border-radius: 40px;
+            padding: 14px 24px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin: 8px 0;
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-secondary { background: #2c2c2c; border: 1px solid #ffaa44; color: #ffaa44; }
+        .btn-info { background: #3a3a3a; border: 1px solid #ffaa44; color: #ffaa44; }
+        .btn-sell { 
+            background: #4caf50; 
+            color: white; 
+            padding: 8px 16px; 
+            font-size: 14px; 
+            margin: 0; 
+            width: auto; 
+            cursor: pointer; 
+            border-radius: 40px; 
+            border: none; 
+            font-weight: bold;
+        }
+        .result-area {
+            background: rgba(30,30,30,0.95);
+            border-radius: 28px;
+            padding: 30px 20px;
+            margin: 20px 0;
+            text-align: center;
+            position: relative;
+        }
+        .cursor-top, .cursor-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #ffaa44, #ffaa44, transparent);
+        }
+        .cursor-top { top: 0; }
+        .cursor-bottom { bottom: 0; }
+        .result-title { font-size: 22px; font-weight: bold; color: #ffaa44; margin-bottom: 20px; }
+        .result-item { font-size: 24px; font-weight: bold; padding: 20px; background: #2c2c2c; border-radius: 60px; }
+        .inventory-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .inventory-card {
+            background: rgba(30,30,30,0.95);
+            border-radius: 28px;
+            padding: 20px;
+            border: 1px solid rgba(255,170,68,0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .item-info { flex: 1; text-align: left; }
+        .item-name { font-size: 18px; font-weight: bold; margin-bottom: 6px; }
+        .item-details { font-size: 13px; opacity: 0.7; margin-bottom: 4px; }
+        .item-price { font-size: 15px; color: #ffaa44; font-weight: bold; }
+        .item-sell-price { font-size: 12px; opacity: 0.6; margin-top: 4px; }
+        .hidden { display: none; }
+        @keyframes spin { 0% { transform: translateX(100%); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+        .spin-item { animation: spin 0.2s ease-out; }
+        .button-group { display: flex; gap: 12px; margin-top: 20px; }
+        .button-group button { flex: 1; margin: 0; }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(20,20,30,0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 12px;
+            border-top: 1px solid rgba(255,170,68,0.3);
+            z-index: 100;
+        }
+        .nav-btn {
+            background: transparent;
+            color: #ccc;
+            font-size: 13px;
+            padding: 8px 6px;
+            margin: 0;
+            width: auto;
+            flex: 1;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 0;
+        }
+        .nav-btn.active { color: #ffaa44; border-bottom: 2px solid #ffaa44; border-radius: 0; }
+        .inventory-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+        .stat-card {
+            background: rgba(30,30,30,0.95);
+            border-radius: 20px;
+            padding: 12px;
+            flex: 1;
+            min-width: 100px;
+            text-align: center;
+            border: 1px solid rgba(255,170,68,0.3);
+        }
+        .stat-name { font-size: 14px; opacity: 0.8; }
+        .stat-value { font-size: 24px; font-weight: bold; color: #ffaa44; }
+        .profile-balance { font-size: 64px; font-weight: bold; color: #ffaa44; margin: 20px 0; }
+        .balance { font-size: 36px; font-weight: bold; color: #ffaa44; margin: 10px 0; }
+        .market-fee { font-size: 14px; color: #ffaa44; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+
+<div id="mainPage" class="page">
+    <div id="casesContainer">
+        <!-- Кейс "Старт" -->
+        <div class="card">
+            <div class="case-image"><img src="https://imgtolinkx.com/i/FoaGyYCg" alt="Старт"></div>
+            <div>Кейс "Старт"</div>
+            <div class="cases-count" id="starterCasesCount">Кейсов: 0</div>
+            <button id="buyStarterBtn">Купить (150 ₽)</button>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button id="openStarterBtn" class="btn-secondary" style="flex: 2;">Открыть</button>
+                <button id="infoStarterBtn" class="btn-info" style="flex: 1;">О кейсе</button>
+            </div>
+        </div>
+        <!-- Кейс "Базовый" -->
+        <div class="card">
+            <div class="case-image"><img src="https://imgtolinkx.com/i/3nffZbmV" alt="Базовый"></div>
+            <div>Кейс "Базовый"</div>
+            <div class="cases-count" id="basicCasesCount">Кейсов: 0</div>
+            <button id="buyBasicBtn">Купить (250 ₽)</button>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button id="openBasicBtn" class="btn-secondary" style="flex: 2;">Открыть</button>
+                <button id="infoBasicBtn" class="btn-info" style="flex: 1;">О кейсе</button>
+            </div>
+        </div>
+        <!-- Кейс "Стандарт" -->
+        <div class="card">
+            <div class="case-image"><img src="https://imgtolinkx.com/i/bGJGjhPV" alt="Стандарт"></div>
+            <div>Кейс "Стандарт"</div>
+            <div class="cases-count" id="standardCasesCount">Кейсов: 0</div>
+            <button id="buyStandardBtn">Купить (500 ₽)</button>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button id="openStandardBtn" class="btn-secondary" style="flex: 2;">Открыть</button>
+                <button id="infoStandardBtn" class="btn-info" style="flex: 1;">О кейсе</button>
+            </div>
+        </div>
+        <!-- Кейс "ПРО" -->
+        <div class="card">
+            <div class="case-image"><img src="https://imgtolinkx.com/i/tkkOT43Z" alt="ПРО"></div>
+            <div>Кейс "ПРО"</div>
+            <div class="cases-count" id="proCasesCount">Кейсов: 0</div>
+            <button id="buyProBtn">Купить (1000 ₽)</button>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button id="openProBtn" class="btn-secondary" style="flex: 2;">Открыть</button>
+                <button id="infoProBtn" class="btn-info" style="flex: 1;">О кейсе</button>
+            </div>
+        </div>
+        <!-- Кейс "СЛАДЕНЬКИЙ" -->
+        <div class="card">
+            <div class="case-image"><img src="https://imgtolinkx.com/i/eEEJrd2h" alt="СЛАДЕНЬКИЙ"></div>
+            <div>Кейс "СЛАДЕНЬКИЙ"</div>
+            <div class="cases-count" id="legendCasesCount">Кейсов: 0</div>
+            <button id="buyLegendBtn">Купить (2000 ₽)</button>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button id="openLegendBtn" class="btn-secondary" style="flex: 2;">Открыть</button>
+                <button id="infoLegendBtn" class="btn-info" style="flex: 1;">О кейсе</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="inventoryContainer" style="display: none;">
+        <div class="card"><div>Мои кейсы</div><div class="inventory-stats" id="casesStats"></div></div>
+        <div class="card"><div>Мои предметы</div><div class="market-fee">Комиссия при продаже: 17%</div><div id="inventoryItemsList" class="inventory-list"><div style="text-align:center; padding:20px;">У вас нет предметов</div></div></div>
+    </div>
+
+    <div id="profileContainer" style="display: none;">
+        <div class="card">
+            <div>Баланс (₽)</div>
+            <div class="profile-balance" id="profileBalance">0</div>
+            <button id="checkDepositBtn">🔄 Проверить пополнение</button>
+            <div style="margin-top:20px;font-size:14px;opacity:0.6"><div>ID: <span id="userIdDisplay"></span></div><div>Имя: <span id="userNameDisplay"></span></div></div>
+        </div>
+    </div>
+</div>
+
+<div id="roulettePage" class="page hidden">
+    <div class="card"><div>Баланс (₽)</div><div class="balance" id="rouletteBalance">0</div></div>
+    <div class="result-area"><div class="cursor-top"></div><div class="cursor-bottom"></div><div class="result-title" id="rouletteTitle">Нажмите "Открыть"</div><div id="rouletteItem" class="result-item">Готов к открытию</div></div>
+    <div class="button-group"><button id="spinBtn">Открыть</button><button id="backToMainBtn" class="btn-secondary">Назад</button></div>
+</div>
+
+<div class="bottom-nav">
+    <button id="navCasesBtn" class="nav-btn active">Кейсы</button>
+    <button id="navInventoryBtn" class="nav-btn">Инвентарь</button>
+    <button id="navProfileBtn" class="nav-btn">Профиль</button>
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+    tg.ready();
+
+    const user = tg.initDataUnsafe?.user;
+    const userName = user?.first_name || (user?.username ? '@' + user.username : 'Гость');
+    const userId = user?.id || null;
+
+    // ========== ВАША ССЫЛКА НА GOOGLE SCRIPT ==========
+    const DEPOSIT_URL = "https://script.google.com/macros/s/AKfycbwgqSIO-yOMdVeymN-MqsNnaO4aw9JO8tW0FvjN9gdtLVVjbsMGgaIpP_jJaUG3rm0o/exec";
+
+    const MARKET_FEE = 0.17;
+
+    // Призы кейсов (оставлю только для краткости, но полный список из предыдущих версий)
+    const starterPrizes = [
+        { name: "Промокод 5%", price: 0, weight: 55 },
+        { name: "Никобустер", price: 100, weight: 15 },
+        { name: "HQD", price: 230, weight: 15 },
+        { name: "Tikobar / CITRIN", price: 340, weight: 10 },
+        { name: "Жидкость", price: 250, weight: 5 }
+    ];
+    const basicPrizes = [
+        { name: "Промокод 10%", price: 0, weight: 10 },{ name: "Никобустер", price: 100, weight: 22 },{ name: "HQD", price: 230, weight: 18 },{ name: "Tikobar / CITRIN", price: 340, weight: 18 },{ name: "Расходники", price: 500, weight: 12 },{ name: "DOTA / DOTA кислая / Podonki alpha", price: 450, weight: 10 },{ name: "Ursa cap / epoch", price: 850, weight: 6 },{ name: "Xros 5 / 5 mini / 5 nano", price: 1700, weight: 4 }
+    ];
+    const standardPrizes = [
+        { name: "Промокод 10%", price: 0, weight: 12 },{ name: "Расходники и одноразовые", price: 390, weight: 20 },{ name: "Увлажнители Xros CUBE / Xros pro 2", price: 1975, weight: 18 },{ name: "Ursa / DOTA кислая", price: 975, weight: 18 },{ name: "Pasito 2 new colour", price: 2600, weight: 10 },{ name: "Knight Aio / Aegis hero 5", price: 2950, weight: 8 },{ name: "Boost 3 / Hero 5 limited", price: 3150, weight: 8 },{ name: "Pasito 3", price: 3850, weight: 4 },{ name: "Внутриигровая валюта 50-100 Stars", price: 150, weight: 5 }
+    ];
+    const proPrizes = [
+        { name: "Промокод 10%", price: 0, weight: 12 },{ name: "Одноразовые расходники", price: 675, weight: 22 },{ name: "Xros / Ursa / жижка", price: 1200, weight: 18 },{ name: "Xros 5 nano / Xros CUBE / Ursa", price: 1825, weight: 15 },{ name: "Pasito 2/3, Aegis force", price: 2750, weight: 10 },{ name: "Knight Aio / Boost 3", price: 3650, weight: 8 },{ name: "Внутриигровая валюта 100-200 рублей", price: 150, weight: 5 }
+    ];
+    const legendPrizes = [
+        { name: "Промокод 10%", price: 0, weight: 12 },{ name: "Одноразки / Ursa", price: 1000, weight: 25 },{ name: "Xros 5 / Xros pro / Xros cube", price: 1700, weight: 25 },{ name: "Pasito 2/3 Hero 5", price: 2800, weight: 28 },{ name: "Knight Aio / Boost 3", price: 3650, weight: 10 },{ name: "Внутриигровая валюта 150-300 рублей", price: 225, weight: 5 }
+    ];
+
+    function getRandomPrizeByWeight(prizes) {
+        let total = prizes.reduce((s,p)=>s+p.weight,0);
+        let rand = Math.random()*total;
+        let acc = 0;
+        for(let p of prizes){
+            acc+=p.weight;
+            if(rand<=acc) return {name:p.name, price:p.price};
+        }
+        return {name:"Ошибка",price:0};
+    }
+    function getRandomStarterPrize() { return getRandomPrizeByWeight(starterPrizes); }
+    
+    function getChances(prizes) {
+        let total = prizes.reduce((s,p)=>s+p.weight,0);
+        return prizes.map(p=>({name:p.name, price:p.price, percent:(p.weight/total*100).toFixed(1)}));
+    }
+    
+    function showCaseInfo(caseName, prizes){
+        let msg = `Кейс "${caseName}"\n\n`;
+        let chances = getChances(prizes);
+        for(let c of chances) msg += `• ${c.name} — ${c.price === 0 ? 'промокод' : c.price + ' ₽'} (${c.percent}%)\n`;
+        tg.showPopup({ title: `Содержимое кейса`, message: msg, buttons: [{ type: 'ok', text: 'Закрыть' }] });
+    }
+
+    let balanceRub = 0;
+    let ownedStarter = 0, ownedBasic = 0, ownedStandard = 0, ownedPro = 0, ownedLegend = 0;
+    let inventory = [];
+    let nextId = 1;
+    let isSpinning = false;
+    let currentCaseType = null, currentCaseName = null, currentCostRub = null, currentGetPrize = null;
+
+    function saveAll(){
+        localStorage.setItem('balance_rub', balanceRub);
+        localStorage.setItem('owned_starter', ownedStarter);
+        localStorage.setItem('owned_basic', ownedBasic);
+        localStorage.setItem('owned_standard', ownedStandard);
+        localStorage.setItem('owned_pro', ownedPro);
+        localStorage.setItem('owned_legend', ownedLegend);
+        localStorage.setItem('inventory', JSON.stringify(inventory));
+        localStorage.setItem('nextId', nextId);
+    }
+    
+    // Функция проверки пополнения по нажатию кнопки
+    async function checkDepositsManually() {
+        if (!userId) {
+            tg.showAlert("Не удалось определить ваш ID");
+            return;
+        }
+        tg.showAlert("Проверяем пополнение...");
+        try {
+            const response = await fetch(`${DEPOSIT_URL}?userId=${userId}`);
+            const data = await response.json();
+            console.log("Ответ от скрипта:", data);
+            if (data.success && data.amount !== 0) {
+                balanceRub += data.amount;
+                saveAll();
+                updateUI();
+                if (data.amount > 0) {
+                    tg.showAlert(`💰 Вам начислено ${data.amount} ₽!`);
+                } else if (data.amount < 0) {
+                    tg.showAlert(`💸 С вашего баланса снято ${-data.amount} ₽.`);
+                }
+            } else {
+                tg.showAlert("Нет новых пополнений или списаний.");
+            }
+        } catch (err) {
+            console.error(err);
+            tg.showAlert("Ошибка при проверке. Посмотрите консоль.");
+        }
+    }
+
+    function loadAll(){
+        balanceRub = parseInt(localStorage.getItem('balance_rub') || '0');
+        ownedStarter = parseInt(localStorage.getItem('owned_starter') || '0');
+        ownedBasic = parseInt(localStorage.getItem('owned_basic') || '0');
+        ownedStandard = parseInt(localStorage.getItem('owned_standard') || '0');
+        ownedPro = parseInt(localStorage.getItem('owned_pro') || '0');
+        ownedLegend = parseInt(localStorage.getItem('owned_legend') || '0');
+        inventory = JSON.parse(localStorage.getItem('inventory') || '[]');
+        nextId = parseInt(localStorage.getItem('nextId') || (inventory.length ? Math.max(...inventory.map(i=>i.id),0)+1 : 1));
+        updateUI();
+        // Не вызываем автоматически, только по кнопке
+    }
+    
+    function updateUI(){
+        document.getElementById('starterCasesCount').innerHTML = 'Кейсов: ' + ownedStarter;
+        document.getElementById('basicCasesCount').innerHTML = 'Кейсов: ' + ownedBasic;
+        document.getElementById('standardCasesCount').innerHTML = 'Кейсов: ' + ownedStandard;
+        document.getElementById('proCasesCount').innerHTML = 'Кейсов: ' + ownedPro;
+        document.getElementById('legendCasesCount').innerHTML = 'Кейсов: ' + ownedLegend;
+        document.getElementById('openStarterBtn').disabled = (ownedStarter === 0);
+        document.getElementById('openBasicBtn').disabled = (ownedBasic === 0);
+        document.getElementById('openStandardBtn').disabled = (ownedStandard === 0);
+        document.getElementById('openProBtn').disabled = (ownedPro === 0);
+        document.getElementById('openLegendBtn').disabled = (ownedLegend === 0);
+        
+        document.getElementById('casesStats').innerHTML = `<div class="stat-card"><div class="stat-name">Старт</div><div class="stat-value">${ownedStarter}</div></div><div class="stat-card"><div class="stat-name">Базовый</div><div class="stat-value">${ownedBasic}</div></div><div class="stat-card"><div class="stat-name">Стандарт</div><div class="stat-value">${ownedStandard}</div></div><div class="stat-card"><div class="stat-name">ПРО</div><div class="stat-value">${ownedPro}</div></div><div class="stat-card"><div class="stat-name">СЛАДЕНЬКИЙ</div><div class="stat-value">${ownedLegend}</div></div>`;
+        
+        const itemsDiv = document.getElementById('inventoryItemsList');
+        if (inventory.length === 0) {
+            itemsDiv.innerHTML = '<div style="text-align:center; padding:20px;">У вас нет предметов</div>';
+        } else {
+            let html = '';
+            for (let i = inventory.length - 1; i >= 0; i--) {
+                const item = inventory[i];
+                const after = Math.floor(item.price * (1 - MARKET_FEE));
+                html += `
+                    <div class="inventory-card" data-id="${item.id}">
+                        <div class="item-info">
+                            <div class="item-name">${item.name}</div>
+                            <div class="item-details">${item.caseName}</div>
+                            <div class="item-price">${item.price} ₽</div>
+                            <div class="item-sell-price">Продажа: ${after} ₽ (комиссия 17%)</div>
+                        </div>
+                        <button class="btn-sell" data-id="${item.id}">Продать</button>
+                    </div>
+                `;
+            }
+            itemsDiv.innerHTML = html;
+            
+            document.querySelectorAll('#inventoryItemsList .btn-sell').forEach(btn => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    const idx = inventory.findIndex(i => i.id === id);
+                    if (idx !== -1) {
+                        const item = inventory[idx];
+                        const after = Math.floor(item.price * (1 - MARKET_FEE));
+                        tg.showPopup({
+                            title: 'Подтверждение продажи',
+                            message: `Продать "${item.name}" за ${after} ₽?`,
+                            buttons: [
+                                { type: 'callback', text: 'Продать' },
+                                { type: 'cancel', text: 'Отмена' }
+                            ]
+                        }, (buttonId) => {
+                            if (buttonId === 0) {
+                                balanceRub += after;
+                                inventory.splice(idx, 1);
+                                saveAll();
+                                updateUI();
+                                tg.showAlert(`Вы продали ${item.name} за ${after} ₽`);
+                            }
+                        });
+                    }
+                };
+            });
+        }
+        
+        document.getElementById('profileBalance').innerText = balanceRub;
+        document.getElementById('userIdDisplay').innerText = userId || 'не авторизован';
+        document.getElementById('userNameDisplay').innerText = userName;
+    }
+    
+    function addToInventory(caseName, prize){
+        if (prize.price > 0) {
+            inventory.push({ id: nextId++, name: prize.name, price: prize.price, caseName: caseName });
+        }
+        saveAll();
+        updateUI();
+    }
+    
+    function sendNotification(caseName, prize, costRub){ if(!userId) return; tg.sendData(JSON.stringify({type:'case_opened', userName, userId, caseName, prize: prize.name, totalWin: prize.price, profit: prize.price - costRub})); }
+    function animateRoulette(finalPrize){ return new Promise(resolve=>{ let title=document.getElementById('rouletteTitle'), item=document.getElementById('rouletteItem'), step=0, delay=40; title.innerText='Вращение рулетки...'; let all=[...starterPrizes,...basicPrizes.map(p=>({name:p.name,price:p.price})),...standardPrizes.map(p=>({name:p.name,price:p.price})),...proPrizes.map(p=>({name:p.name,price:p.price})),...legendPrizes.map(p=>({name:p.name,price:p.price}))]; function next(){ if(step>=30){ title.innerText='Вам выпало:'; let pt=finalPrize.price===0?'промокод':finalPrize.price+' ₽'; item.innerHTML=`<div class="spin-item">${finalPrize.name} — ${pt}</div>`; resolve(); return; } let r=all[Math.floor(Math.random()*all.length)]; let pt=r.price===0?'промокод':r.price+' ₽'; item.innerHTML=`<div class="spin-item">${r.name} — ${pt}</div>`; step++; delay+=2; setTimeout(next,delay); } next(); }); }
+    async function openCaseFromRoulette(){ if(isSpinning){ tg.showAlert('Подождите...'); return; } let owned; if(currentCaseType==='starter') owned=ownedStarter; else if(currentCaseType==='basic') owned=ownedBasic; else if(currentCaseType==='standard') owned=ownedStandard; else if(currentCaseType==='pro') owned=ownedPro; else if(currentCaseType==='legend') owned=ownedLegend; if(owned===0){ tg.showAlert(`Нет кейсов "${currentCaseName}"! Купите кейс.`); return; } isSpinning=true; document.getElementById('spinBtn').disabled=true; try{ if(currentCaseType==='starter') ownedStarter--; else if(currentCaseType==='basic') ownedBasic--; else if(currentCaseType==='standard') ownedStandard--; else if(currentCaseType==='pro') ownedPro--; else if(currentCaseType==='legend') ownedLegend--; saveAll(); updateUI(); let prize=currentGetPrize(); await animateRoulette(prize); if(prize.price > 0){ addToInventory(currentCaseName, prize); tg.showAlert(`Вы получили: ${prize.name} (${prize.price} ₽)! Предмет добавлен в инвентарь.`); } else { tg.showAlert(`Вы получили: ${prize.name} (промокод)!`); } sendNotification(currentCaseName, prize, currentCostRub); let profit=prize.price-currentCostRub; if(profit>0) tg.showPopup({title:'Удача!', message:`Вы выиграли ${prize.name}! +${profit} ₽.`}); else if(profit<0) tg.showPopup({title:'Не повезло', message:`Вы выиграли ${prize.name}. -${-profit} ₽.`}); else tg.showPopup({title:'Ничья', message:`Вы выиграли ${prize.name}. Вы отбили кейс.`}); document.getElementById('rouletteBalance').innerText=balanceRub; } finally{ isSpinning=false; document.getElementById('spinBtn').disabled=false; updateUI(); } }
+    function buyCase(type){ let priceRub, name; if(type==='starter'){ priceRub=150; name='Старт'; }else if(type==='basic'){ priceRub=250; name='Базовый'; }else if(type==='standard'){ priceRub=500; name='Стандарт'; }else if(type==='pro'){ priceRub=1000; name='ПРО'; }else if(type==='legend'){ priceRub=2000; name='СЛАДЕНЬКИЙ'; }else return; if(balanceRub < priceRub){ tg.showAlert(`Не хватает средств! Нужно ${priceRub} ₽, у вас ${balanceRub} ₽.`); return; } balanceRub -= priceRub; if(type==='starter') ownedStarter++; else if(type==='basic') ownedBasic++; else if(type==='standard') ownedStandard++; else if(type==='pro') ownedPro++; else if(type==='legend') ownedLegend++; saveAll(); updateUI(); tg.showAlert(`Кейс "${name}" куплен!`); }
+    function resetAll(){ if(confirm('Сбросить весь прогресс? Баланс, кейсы и предметы будут удалены.')){ balanceRub=0; ownedStarter=0; ownedBasic=0; ownedStandard=0; ownedPro=0; ownedLegend=0; inventory=[]; nextId=1; saveAll(); updateUI(); tg.showAlert('Прогресс сброшен'); } }
+    function showRoulette(type){ let owned; if(type==='starter'){ owned=ownedStarter; currentCaseName='Старт'; currentCostRub=150; currentGetPrize=getRandomStarterPrize; }else if(type==='basic'){ owned=ownedBasic; currentCaseName='Базовый'; currentCostRub=250; currentGetPrize=()=>getRandomPrizeByWeight(basicPrizes); }else if(type==='standard'){ owned=ownedStandard; currentCaseName='Стандарт'; currentCostRub=500; currentGetPrize=()=>getRandomPrizeByWeight(standardPrizes); }else if(type==='pro'){ owned=ownedPro; currentCaseName='ПРО'; currentCostRub=1000; currentGetPrize=()=>getRandomPrizeByWeight(proPrizes); }else if(type==='legend'){ owned=ownedLegend; currentCaseName='СЛАДЕНЬКИЙ'; currentCostRub=2000; currentGetPrize=()=>getRandomPrizeByWeight(legendPrizes); }else return; if(owned===0){ tg.showAlert(`Нет кейсов "${currentCaseName}"! Купите кейс.`); return; } currentCaseType=type; document.getElementById('rouletteTitle').innerText='Нажмите "Открыть"'; document.getElementById('rouletteItem').innerHTML='Готов к открытию'; document.getElementById('rouletteBalance').innerText=balanceRub; document.getElementById('mainPage').classList.add('hidden'); document.getElementById('roulettePage').classList.remove('hidden'); }
+    function backToMain(){ document.getElementById('roulettePage').classList.add('hidden'); document.getElementById('mainPage').classList.remove('hidden'); currentCaseType=null; updateUI(); }
+    function showTab(tab){ document.getElementById('casesContainer').style.display = tab==='cases'?'block':'none'; document.getElementById('inventoryContainer').style.display = tab==='inventory'?'block':'none'; document.getElementById('profileContainer').style.display = tab==='profile'?'block':'none'; document.getElementById('navCasesBtn').classList.toggle('active', tab==='cases'); document.getElementById('navInventoryBtn').classList.toggle('active', tab==='inventory'); document.getElementById('navProfileBtn').classList.toggle('active', tab==='profile'); if(tab==='inventory') updateUI(); if(tab==='profile') updateUI(); }
+
+    // Привязка кнопок
+    document.getElementById('buyStarterBtn').onclick = () => buyCase('starter');
+    document.getElementById('openStarterBtn').onclick = () => showRoulette('starter');
+    document.getElementById('infoStarterBtn').onclick = () => showCaseInfo('Старт', starterPrizes);
+    document.getElementById('buyBasicBtn').onclick = () => buyCase('basic');
+    document.getElementById('openBasicBtn').onclick = () => showRoulette('basic');
+    document.getElementById('infoBasicBtn').onclick = () => showCaseInfo('Базовый', basicPrizes);
+    document.getElementById('buyStandardBtn').onclick = () => buyCase('standard');
+    document.getElementById('openStandardBtn').onclick = () => showRoulette('standard');
+    document.getElementById('infoStandardBtn').onclick = () => showCaseInfo('Стандарт', standardPrizes);
+    document.getElementById('buyProBtn').onclick = () => buyCase('pro');
+    document.getElementById('openProBtn').onclick = () => showRoulette('pro');
+    document.getElementById('infoProBtn').onclick = () => showCaseInfo('ПРО', proPrizes);
+    document.getElementById('buyLegendBtn').onclick = () => buyCase('legend');
+    document.getElementById('openLegendBtn').onclick = () => showRoulette('legend');
+    document.getElementById('infoLegendBtn').onclick = () => showCaseInfo('СЛАДЕНЬКИЙ', legendPrizes);
+    document.getElementById('spinBtn').onclick = openCaseFromRoulette;
+    document.getElementById('backToMainBtn').onclick = backToMain;
+    document.getElementById('navCasesBtn').onclick = () => showTab('cases');
+    document.getElementById('navInventoryBtn').onclick = () => showTab('inventory');
+    document.getElementById('navProfileBtn').onclick = () => showTab('profile');
+    document.getElementById('checkDepositBtn').onclick = checkDepositsManually;
+    
+    loadAll();
+    showTab('cases');
+</script>
+</body>
+</html>
